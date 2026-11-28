@@ -143,6 +143,11 @@ def main() -> None:
     parser.add_argument("--system-data", type=Path)
     parser.add_argument("--hw-revision", type=int)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--clear-kvs",
+        action="store_true",
+        help="Erase the KVS settings partition",
+    )
     args = parser.parse_args()
 
     commit_hash = subprocess.check_output(["git", "rev-parse", "HEAD"]).strip()
@@ -163,6 +168,12 @@ def main() -> None:
         raise SystemExit(f"Couldn't find app partition in table")
     if data_partition is None:
         raise SystemExit(f"Couldn't find system data partition in table")
+
+    if args.clear_kvs:
+        nvs_partition = partition_table.find("nvs")
+        if nvs_partition is None:
+            raise SystemExit("Couldn't find nvs partition in table")
+        bundle.add_flash_segment(nvs_partition.offset, b"\xff" * nvs_partition.size)
 
     # Add firmware
     out_file = tempfile.NamedTemporaryFile(delete_on_close=False, suffix=".app.bin")

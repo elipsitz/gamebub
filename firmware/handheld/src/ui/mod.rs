@@ -61,7 +61,7 @@ pub enum Message {
     /// The state of the buttons have changed.
     Button(ButtonMap),
     /// Battery status has changed.
-    BatteryStatus { level: f32 },
+    BatteryStatus { level: Option<f32>, charging: bool },
     /// Redraw the entire screen (e.g. after a display change)
     Redraw,
     /// Go to the "Game" screen
@@ -370,8 +370,10 @@ impl UI {
                 }
                 self.reset_idle_timer();
             }
-            Message::BatteryStatus { level } => {
-                self.state.borrow_mut().update_battery_level(level);
+            Message::BatteryStatus { level, .. } => {
+                if let Some(level) = level {
+                    self.state.borrow_mut().update_battery_level(level);
+                }
             }
             Message::Redraw => {
                 log::info!("Refreshing screen");

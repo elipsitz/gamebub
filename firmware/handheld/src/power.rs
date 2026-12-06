@@ -41,8 +41,10 @@ impl PowerManager {
 
     fn init(&mut self, device: &mut Device) {
         let battery_level = device.fuel_gauge.get_battery_level().ok();
+        let charging = device.get_battery_is_charging();
         ui::send(ui::Message::BatteryStatus {
-            level: battery_level.unwrap_or(0.),
+            level: battery_level,
+            charging,
         });
     }
 
@@ -51,6 +53,7 @@ impl PowerManager {
         let mut device = Device::lock();
         let battery_level = device.fuel_gauge.get_battery_level().ok();
         let vbus = device.get_vbus_pgood();
+        let charging = device.get_battery_is_charging();
         let battery_voltage = device.fuel_gauge.get_battery_voltage().ok();
         drop(device);
 
@@ -86,7 +89,8 @@ impl PowerManager {
         }
 
         ui::send(ui::Message::BatteryStatus {
-            level: battery_level.unwrap_or(0.),
+            level: battery_level,
+            charging,
         });
     }
 

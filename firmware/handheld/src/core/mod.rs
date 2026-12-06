@@ -44,7 +44,6 @@ pub const CORE_POLL_INTERVAL: Duration = Duration::from_millis(5);
 
 pub struct CoreManager {
     stage: Stage,
-    listed_cores: bool,
     core_info: Option<info::CoreInfo>,
     runtime_info: Option<CoreRuntimeInfo>,
     core_handler: CoreHandlerImpl,
@@ -72,7 +71,6 @@ impl CoreManager {
         CoreManager {
             core_info: None,
             runtime_info: None,
-            listed_cores: false,
             stage: Stage::Idle,
             core_handler: CoreHandlerImpl::None,
             core_settings: None,
@@ -88,11 +86,6 @@ impl CoreManager {
 
     /// Find and list all cores (UI)
     pub fn list_cores(&mut self) {
-        if self.listed_cores {
-            // Already sent the list to the UI, ignore duplicate request.
-            return;
-        }
-
         let list = info::list_cores();
         ui::send(ui::Message::CoreList(list));
     }
@@ -194,7 +187,8 @@ impl CoreManager {
         self.reset_state();
     }
 
-    pub fn exit_core(&mut self) {
+    pub fn exit_core(&mut self, notify_ui: bool) {
+        let was_cartridge = self.run_cartridge;
         if self.stage == Stage::Running {
             let _ = self.run_core_command(&[command::CORE_HALT], &mut [], NOTIFY_TIMEOUT);
 
@@ -216,6 +210,11 @@ impl CoreManager {
 
         // And go back to the boot bitstream
         bitstream::program_boot();
+        if notify_ui {
+            ui::send(ui::Message::ExitGame {
+                to_main_menu: was_cartridge,
+            });
+        }
     }
 
     fn reset_state(&mut self) {
@@ -224,6 +223,7 @@ impl CoreManager {
         self.core_handler = CoreHandlerImpl::None;
         self.core_settings = None;
         self.stage = Stage::Idle;
+        self.run_cartridge = false;
         self.selected_files.clear();
         self.open_on_demand_file = None;
 
@@ -271,7 +271,7 @@ impl CoreManager {
 
     fn finish_loading(&mut self) {
         if let Err(e) = self.finish_loading_inner() {
-            self.exit_core();
+            self.exit_core(false);
             ui::send(ui::Message::CoreLoadError(e.to_string()));
         }
     }
@@ -281,7 +281,7 @@ impl CoreManager {
 
         // Wait for the core to be ready for setup.
         self.poll_core_status(command::STATUS_SETUP, SETUP_TIMEOUT)?;
-        ui::send(ui::Message::EnterGame);
+        ui::send(ui::Message::CoreLoading);
         ui::send(ui::Message::Redraw);
 
         // Read core runtime metadata and capabilities.

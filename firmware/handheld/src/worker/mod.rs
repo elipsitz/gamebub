@@ -161,7 +161,7 @@ fn dispatch(message: Message) {
         }
         Message::FetchCoreList => CoreManager::lock().list_cores(),
         Message::RunCore(id) => CoreManager::lock().run_core(&id, false),
-        Message::ExitCore => CoreManager::lock().exit_core(),
+        Message::ExitCore => CoreManager::lock().exit_core(true),
         Message::ResetCore => CoreManager::lock().reset_core(),
         Message::CoreFileSelected(file) => CoreManager::lock().handle_file_selected(file),
         Message::CoreFileCancelled => CoreManager::lock().cancel_file_select(),

@@ -64,8 +64,12 @@ pub enum Message {
     BatteryStatus { level: Option<f32>, charging: bool },
     /// Redraw the entire screen (e.g. after a display change)
     Redraw,
+    /// Show the in-core loading screen while a core initializes
+    CoreLoading,
     /// Go to the "Game" screen
     EnterGame,
+    /// Returned from a core back to boot UI
+    ExitGame { to_main_menu: bool },
     /// Internal input state changed
     InputState(input::InputState),
     /// Show a notification
@@ -382,11 +386,24 @@ impl UI {
                     .renderer
                     .set_repaint_buffer_type(RepaintBufferType::NewBuffer);
             }
+            Message::CoreLoading => {
+                self.root
+                    .global::<slint::Backend>()
+                    .set_core_is_loading(true);
+                self.root.invoke_set_screen(slint::ScreenId::Game);
+            }
             Message::EnterGame => {
                 self.root
                     .global::<slint::Backend>()
                     .set_core_is_loading(false);
                 self.root.invoke_set_screen(slint::ScreenId::Game);
+            }
+            Message::ExitGame { to_main_menu } => {
+                if to_main_menu {
+                    self.root.invoke_set_screen(slint::ScreenId::MainMenu);
+                } else {
+                    self.root.invoke_set_screen(slint::ScreenId::Cores);
+                }
             }
             Message::CoreLoadProgress(progress) => {
                 self.root

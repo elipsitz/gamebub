@@ -89,10 +89,12 @@ impl CoreManager {
 
     /// Called if a file selection is cancelled.
     pub fn cancel_file_select(&mut self) {
+        if !matches!(self.stage, Stage::LoadSelectFile(_)) {
+            return;
+        }
         // TODO support multiple file select (go back to previous file)
         log::info!("File select cancelled");
-        self.core_info = None;
-        self.stage = Stage::Idle;
+        self.reset_state();
     }
 
     fn send_core_file_list(&self, path: &Path) {

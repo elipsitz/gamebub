@@ -227,7 +227,7 @@ impl CoreManager {
         self.selected_files.clear();
         self.open_on_demand_file = None;
 
-        InputManager::lock().clear_core_input_caps();
+        InputManager::lock().clear_core_runtime_info();
 
         let _ = Device::lock()
             .fpga
@@ -294,7 +294,7 @@ impl CoreManager {
             runtime_info.video_height,
         );
         self.runtime_info = Some(runtime_info);
-        InputManager::lock().set_core_input_caps(runtime_info.input_caps);
+        InputManager::lock().set_core_runtime_info(&runtime_info);
 
         let cart_power = match self.core_info.as_ref().unwrap().uses_cartridge {
             CoreCartridgeMode::No => false,

@@ -32,4 +32,11 @@ impl CoreRuntimeInfo {
             input_caps,
         }
     }
+
+    /// Cores built against framework versions before 0xB000_0003 use
+    /// REG_CTRL_BUTTON_FORCE instead of input slots.
+    /// TODO: clean this up, eventually
+    pub fn has_legacy_input(&self) -> bool {
+        self.framework_version < 0xB000_0003
+    }
 }

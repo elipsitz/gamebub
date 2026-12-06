@@ -1,5 +1,6 @@
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
+use crate::core::CoreRuntimeInfo;
 use crate::device::drivers::fpga;
 use crate::device::Device;
 use crate::ui::{self, ButtonMap};
@@ -109,6 +110,9 @@ static INPUT_MANAGER: LazyLock<Mutex<InputManager>> =
 enum CoreInputMode {
     #[default]
     None,
+    Legacy {
+        prev_update: u32,
+    },
     Basic {
         prev_update: u32,
     },
@@ -142,6 +146,21 @@ const INPUT_CAPS_EXTENDED: u32 = 1 << 7;
 
 const DEVICE_TYPE_DIGITAL_GAMEPAD: u32 = 2;
 const DEVICE_TYPE_ANALOG_GAMEPAD: u32 = 3;
+
+fn pack_legacy_buttons(state: &InputState) -> u32 {
+    ((state.btn_a as u32) << 11)
+        | ((state.btn_b as u32) << 10)
+        | ((state.btn_x as u32) << 9)
+        | ((state.btn_y as u32) << 8)
+        | ((state.btn_up as u32) << 7)
+        | ((state.btn_down as u32) << 6)
+        | ((state.btn_left as u32) << 5)
+        | ((state.btn_right as u32) << 4)
+        | ((state.btn_l1 as u32) << 3)
+        | ((state.btn_r1 as u32) << 2)
+        | ((state.btn_start as u32) << 1)
+        | (state.btn_select as u32)
+}
 
 fn pack_buttons(state: &InputState) -> u32 {
     ((state.btn_a as u32) << 15)
@@ -262,7 +281,14 @@ impl InputManager {
         }
     }
 
-    pub fn set_core_input_caps(&mut self, caps: u32) {
+    pub fn set_core_runtime_info(&mut self, info: &CoreRuntimeInfo) {
+        if info.has_legacy_input() {
+            self.core_input = CoreInputMode::Legacy { prev_update: 0 };
+            self.sync_fpga();
+            return;
+        }
+
+        let caps = info.input_caps;
         let num_slots = ((caps & INPUT_CAPS_NUM_SLOTS_MASK) as usize).min(4);
         let has_rumble = (caps & INPUT_CAPS_RUMBLE) != 0;
         let is_extended = (caps & INPUT_CAPS_EXTENDED) != 0;
@@ -282,13 +308,24 @@ impl InputManager {
         self.sync_fpga();
     }
 
-    pub fn clear_core_input_caps(&mut self) {
+    pub fn clear_core_runtime_info(&mut self) {
         self.core_input = CoreInputMode::None;
     }
 
     fn sync_fpga(&mut self) {
         match &mut self.core_input {
             CoreInputMode::None => {}
+            CoreInputMode::Legacy { prev_update } => {
+                let mut state = InputState::default();
+                state.merge_gamepads(&self.gamepads);
+                let update = pack_legacy_buttons(&state);
+                if update != *prev_update {
+                    *prev_update = update;
+                    let _ = Device::lock()
+                        .fpga
+                        .write_u32(fpga::REG_CTRL_BUTTON_FORCE, update);
+                }
+            }
             CoreInputMode::Basic { prev_update } => {
                 let mut state = InputState::default();
                 state.merge_gamepads(&self.gamepads);

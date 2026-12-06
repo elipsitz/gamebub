@@ -66,8 +66,6 @@ pub enum Message {
     Redraw,
     /// Go to the "Game" screen
     EnterGame,
-    /// Enter the error screen, and show the given error
-    FatalError(String),
     /// Internal input state changed
     InputState(input::InputState),
     /// Show a notification
@@ -397,12 +395,6 @@ impl UI {
                 self.root
                     .global::<slint::Backend>()
                     .set_core_progress(progress * 100.0);
-            }
-            Message::FatalError(error) => {
-                self.root
-                    .global::<slint::Backend>()
-                    .set_error_text(error.into());
-                self.root.invoke_set_screen(slint::ScreenId::Error);
             }
             Message::InputState(state) => InputManager::lock().update_state(state),
             Message::Notification(notification) => {

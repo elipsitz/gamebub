@@ -20,7 +20,6 @@ export enum ScreenId {
     Game,
     Settings,
     Tools,
-    Error,
     About,
     Cores,
 }
@@ -70,8 +69,6 @@ export global Backend {
     in property <int> brightness-level: 50;
 
     in property <int> battery-level: 11;
-
-    in property <string> error-text: "";
 
     in property <bool> notification-visible: false;
     in property <string> notification-text: "I am a notification!";

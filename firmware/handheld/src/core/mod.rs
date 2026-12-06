@@ -18,6 +18,7 @@ pub use files_on_demand::OnDemandFile;
 pub use handler::CoreHandler;
 use handler::CoreHandlerImpl;
 pub use info::*;
+pub use runtime_info::*;
 use settings::CoreSettings;
 
 mod command;
@@ -27,6 +28,7 @@ mod files;
 mod files_on_demand;
 mod handler;
 pub mod info;
+pub mod runtime_info;
 pub mod settings;
 
 static CORE_MANAGER: LazyLock<Mutex<CoreManager>> =
@@ -44,6 +46,7 @@ pub struct CoreManager {
     stage: Stage,
     listed_cores: bool,
     core_info: Option<info::CoreInfo>,
+    runtime_info: Option<CoreRuntimeInfo>,
     core_handler: CoreHandlerImpl,
     core_settings: Option<CoreSettings>,
     selected_files: Vec<Option<PathBuf>>,
@@ -68,6 +71,7 @@ impl CoreManager {
     fn new() -> Self {
         CoreManager {
             core_info: None,
+            runtime_info: None,
             listed_cores: false,
             stage: Stage::Idle,
             core_handler: CoreHandlerImpl::None,
@@ -216,6 +220,7 @@ impl CoreManager {
 
     fn reset_state(&mut self) {
         self.core_info = None;
+        self.runtime_info = None;
         self.core_handler = CoreHandlerImpl::None;
         self.core_settings = None;
         self.stage = Stage::Idle;
@@ -279,12 +284,17 @@ impl CoreManager {
         ui::send(ui::Message::EnterGame);
         ui::send(ui::Message::Redraw);
 
-        // Read core runtime metadata
-        let caps = Device::lock()
-            .fpga
-            .read_u32(fpga::REG_INFO_INPUT_CAPS)
-            .unwrap();
-        InputManager::lock().set_core_input_caps(caps);
+        // Read core runtime metadata and capabilities.
+        let runtime_info = CoreRuntimeInfo::read();
+        log::info!(
+            "Core runtime info: fw={:08X}, clk={}Hz, video={}x{}",
+            runtime_info.framework_version,
+            runtime_info.sysclk_hz,
+            runtime_info.video_width,
+            runtime_info.video_height,
+        );
+        self.runtime_info = Some(runtime_info);
+        InputManager::lock().set_core_input_caps(runtime_info.input_caps);
 
         let cart_power = match self.core_info.as_ref().unwrap().uses_cartridge {
             CoreCartridgeMode::No => false,

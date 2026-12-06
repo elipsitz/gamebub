@@ -23,6 +23,7 @@ const ALERT_HYSTERESIS: i32 = 3;
 pub struct PowerManager {
     monitor_timer: Option<EspTimer<'static>>,
     alerts: [bool; ALERT_LEVELS.len()],
+    shutting_down: bool,
 }
 
 impl PowerManager {
@@ -30,6 +31,7 @@ impl PowerManager {
         PowerManager {
             monitor_timer: None,
             alerts: [true; ALERT_LEVELS.len()],
+            shutting_down: false,
         }
     }
 
@@ -72,17 +74,14 @@ impl PowerManager {
         }
 
         if let Some(battery_voltage) = battery_voltage {
-            if battery_voltage <= CUTOFF_VOLTAGE && !vbus {
+            if battery_voltage <= CUTOFF_VOLTAGE && !vbus && !self.shutting_down {
+                self.shutting_down = true;
                 log::warn!("Battery critically low, powering off");
                 ui::send(ui::Message::Notification(ui::Notification::new_alert(
                     "Critically low battery!\nShutting down...".into(),
                 )));
-
-                std::thread::sleep(Duration::from_secs(3));
-
-                crate::core::CoreManager::lock().prepare_for_power_off();
                 led::LedController::set_behavior(LedBehavior::BATTERY_CRITICAL);
-                Device::lock().power_off();
+                crate::worker::send(crate::worker::Message::BatteryCriticalShutdown);
             }
         }
 

@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import os
 import subprocess
 from dataclasses import dataclass
@@ -82,6 +83,27 @@ def get_git_revision() -> str:
         return ""
 
     return revision[:12]
+
+
+def get_framework_hash() -> str:
+    files = [
+        FRAMEWORK_ROOT / "package.mill",
+        FRAMEWORK_ROOT / "scripts" / "build_core.py",
+        *(FRAMEWORK_ROOT / "src").rglob("*.scala"),
+        *(p for p in (FRAMEWORK_ROOT / "verilog").rglob("*") if p.suffix.lower() in EXTENSION_FILE_TYPES),
+    ]
+    entries = sorted(
+        (p.relative_to(FRAMEWORK_ROOT).as_posix(), p)
+        for p in files
+        if p.is_file()
+    )
+
+    digest = hashlib.sha256()
+    for rel, path in entries:
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        digest.update(f"{rel}\0{len(data)}\0".encode() + data)
+
+    return digest.hexdigest()[:12]
 
 
 def insert_bitstream_metadata(bitstream: bytearray, extra: str):
@@ -193,13 +215,17 @@ def build(
     print("Found bitstream at", bitstream_path)
     bitstream = bytearray(open(bitstream_path, "rb").read())
 
-    # Determine Git Revision
+    # Determine Git Revision and Framework Hash
     git_revision = get_git_revision()
     if git_revision:
         print("Git revision:", git_revision)
 
-    # Insert Git information into bitstream
-    insert_bitstream_metadata(bitstream, ";GitRev=" + git_revision)
+    framework_hash = get_framework_hash()
+    print("Framework hash:", framework_hash)
+
+    # Insert metadata into bitstream
+    metadata = (f";GitRev={git_revision}" if git_revision else "") + f";FwHash={framework_hash}"
+    insert_bitstream_metadata(bitstream, metadata)
     open(bitstream_path, "wb").write(bitstream)
 
     # Compress bitstream (heatshrink)
